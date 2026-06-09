@@ -1,0 +1,7 @@
+node_modules/
+.vercel/
+.workbuddy/
+.codebuddy/
+*.standalone.html
+build_standalone.py
+A_*.png

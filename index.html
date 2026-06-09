@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="manifest" href="manifest.json">
+<title>循环健身</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a0a;--card:#151515;--card2:#1c1c1c;--border:#2a2a2a;
+  --text:#fff;--muted:#777;--accent:#ff6b35;--accent2:#ff8c5a;--accent-glow:rgba(255,107,53,.15);
+  --success:#4ecdc4;--success-glow:rgba(78,205,196,.12);
+  --danger:#ff4757;--warning:#ffd93d;--warning-glow:rgba(255,217,61,.12);
+  --radius:16px;--radius-sm:10px;
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+.page{display:none;height:100vh;overflow-y:auto;padding:20px 16px 100px;-webkit-overflow-scrolling:touch}
+.page.active{display:block}
+h1{font-size:26px;font-weight:800;margin-bottom:16px;letter-spacing:-.3px}
+h2{font-size:20px;font-weight:700;margin-bottom:12px;letter-spacing:-.2px}
+h3{font-size:16px;font-weight:600;margin-bottom:8px}
+
+/* Navigation */
+#bottom-nav{position:fixed;bottom:0;left:0;right:0;height:64px;background:rgba(10,10,10,.95);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--border);display:flex;z-index:100}
+#bottom-nav button{flex:1;border:none;background:none;color:var(--muted);font-size:11px;padding:8px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .2s;position:relative}
+#bottom-nav button.active{color:var(--accent)}
+#bottom-nav button.active::after{content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:20px;height:3px;background:var(--accent);border-radius:3px 3px 0 0}
+#bottom-nav button svg{width:24px;height:24px;fill:currentColor}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:14px;box-shadow:0 2px 12px rgba(0,0,0,.3)}
+.card-sm{background:var(--card2);border-radius:var(--radius-sm);padding:14px;margin-bottom:10px;border:1px solid var(--border)}
+
+/* Buttons */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:16px 24px;border:none;border-radius:var(--radius);font-size:16px;font-weight:700;cursor:pointer;transition:all .15s;width:100%;letter-spacing:.3px}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 4px 20px rgba(255,107,53,.3)}
+.btn-primary:hover{background:var(--accent2);box-shadow:0 4px 24px rgba(255,107,53,.4)}
+.btn-primary:active{transform:scale(.97)}
+.btn-secondary{background:var(--card2);color:var(--text);border:1px solid var(--border)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-sm{padding:8px 16px;font-size:13px;border-radius:var(--radius-sm);width:auto}
+.btn-ghost{background:none;color:var(--muted);border:1px solid var(--border);padding:10px 20px;font-size:14px}
+
+/* Progress bar */
+.progress-bar{height:10px;background:var(--card2);border-radius:5px;overflow:hidden;margin:14px 0}
+.progress-fill{height:100%;background:var(--accent);border-radius:5px;transition:width .5s cubic-bezier(.4,0,.2,1);box-shadow:0 0 12px rgba(255,107,53,.3)}
+
+/* Cycle badge */
+.cycle-badge{display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:20px;font-size:14px;font-weight:700;letter-spacing:.2px}
+.cycle-badge.pull{background:var(--success-glow);color:var(--success);border:1px solid rgba(78,205,196,.2)}
+.cycle-badge.push{background:var(--accent-glow);color:var(--accent);border:1px solid rgba(255,107,53,.2)}
+.cycle-badge.rest{background:var(--warning-glow);color:var(--warning);border:1px solid rgba(255,217,61,.2)}
+
+/* Day label */
+.day-label{font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:500}
+
+/* Exercise list */
+.exercise-item{display:flex;align-items:center;justify-content:space-between;padding:14px;background:var(--card2);border-radius:var(--radius-sm);margin-bottom:8px;border:1px solid var(--border);transition:all .15s}
+.exercise-item:hover{background:#252525}
+.exercise-name{font-weight:600;font-size:15px}
+.exercise-meta{font-size:12px;color:var(--muted);font-weight:500}
+
+/* Timer page */
+#page-timer{display:none;height:100vh;overflow:hidden;padding:0;flex-direction:column}
+#page-timer.active{display:flex}
+.timer-header{padding:18px;text-align:center;background:rgba(10,10,10,.95);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border)}
+.timer-exercise{font-size:24px;font-weight:800;letter-spacing:-.3px}
+.timer-set-info{font-size:14px;color:var(--muted);margin-top:6px;font-weight:500}
+.timer-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:24px}
+.timer-big{font-size:88px;font-weight:900;line-height:1;text-align:center;letter-spacing:-2px}
+.timer-big .unit{font-size:22px;color:var(--muted);font-weight:500;letter-spacing:0}
+.timer-phase{font-size:18px;font-weight:700;padding:10px 24px;border-radius:24px;letter-spacing:.5px}
+.timer-phase.work{background:var(--accent-glow);color:var(--accent);border:1px solid rgba(255,107,53,.2)}
+.timer-phase.rest{background:var(--success-glow);color:var(--success);border:1px solid rgba(78,205,196,.2)}
+.timer-phase.done{background:var(--warning-glow);color:var(--warning);border:1px solid rgba(255,217,61,.2)}
+.timer-rhythm{font-size:36px;font-weight:800;letter-spacing:6px}
+.timer-rhythm .up{color:var(--accent)}
+.timer-rhythm .down{color:var(--success)}
+.timer-rep-count{font-size:15px;color:var(--muted);font-weight:500}
+.timer-action-btn{width:220px;height:60px;font-size:18px;font-weight:800;border-radius:30px;border:none;cursor:pointer;transition:all .15s;letter-spacing:.5px}
+.timer-action-btn:active{transform:scale(.95)}
+.timer-action-btn.start{background:var(--accent);color:#fff;box-shadow:0 4px 24px rgba(255,107,53,.3)}
+.timer-action-btn.rest-start{background:var(--success);color:#fff;box-shadow:0 4px 24px rgba(78,205,196,.3)}
+.timer-action-btn.next{background:var(--warning);color:#111;box-shadow:0 4px 24px rgba(255,217,61,.3)}
+.timer-action-btn.complete{background:var(--success);color:#fff;box-shadow:0 4px 24px rgba(78,205,196,.3)}
+.timer-bottom{padding:14px 16px 28px;display:flex;gap:10px;background:rgba(10,10,10,.95);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--border)}
+.timer-bottom button{flex:1;padding:14px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card2);color:var(--text);font-size:13px;cursor:pointer;font-weight:500;transition:all .15s}
+.timer-bottom button:hover{background:#252525}
+.timer-bottom button:active{background:var(--border)}
+
+/* Editor */
+.editor-exercise{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:16px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+.editor-exercise-header{padding:16px 18px;background:var(--card2);display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:background .15s}
+.editor-exercise-header:hover{background:#252525}
+.editor-exercise-header .name{font-weight:700;font-size:16px}
+.editor-exercise-body{padding:14px 18px}
+.editor-set{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:10px;background:var(--card2);border-radius:var(--radius-sm);border:1px solid var(--border)}
+.editor-set .set-num{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.editor-set label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px;flex:1;font-weight:500}
+.editor-set input{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--text);font-size:15px;width:100%;text-align:center;font-weight:600}
+.editor-set input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px rgba(255,107,53,.1)}
+.editor-set .remove-set{background:none;border:none;color:var(--danger);font-size:18px;cursor:pointer;padding:4px 8px;transition:transform .15s}
+.editor-set .remove-set:hover{transform:scale(1.2)}
+.btn-add-set{background:none;border:1.5px dashed var(--border);color:var(--muted);padding:12px;border-radius:var(--radius-sm);width:100%;cursor:pointer;font-size:13px;font-weight:600;transition:all .15s}
+.btn-add-set:hover{border-color:var(--accent);color:var(--accent)}
+
+/* History */
+.history-item{display:flex;align-items:center;justify-content:space-between;padding:16px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:10px;cursor:pointer;transition:all .15s}
+.history-item:hover{background:var(--card2);border-color:var(--accent)}
+.history-date{font-size:14px;color:var(--muted);font-weight:500}
+.history-title{font-weight:700;font-size:15px}
+.history-badge{font-size:12px;padding:5px 12px;border-radius:12px;font-weight:700}
+
+/* Summary */
+.summary-exercise{margin-bottom:18px}
+.summary-exercise h3{color:var(--accent);margin-bottom:10px;font-weight:700}
+.summary-set-row{display:flex;gap:6px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;font-weight:500;align-items:center}
+.summary-set-row:last-child{border-bottom:none}
+.summary-set-row span{flex:1;text-align:center;min-width:0}
+.summary-set-row .label{color:var(--muted);font-size:12px;font-weight:500}
+
+/* Weight input in summary */
+.weight-input{display:flex;align-items:center;gap:6px}
+.weight-input input{width:60px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:5px 10px;color:var(--text);font-size:14px;text-align:center;font-weight:600}
+.weight-input input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px rgba(255,107,53,.1)}
+.weight-input span{font-size:12px;color:var(--muted);font-weight:500}
+
+/* Modal overlay */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:200;align-items:center;justify-content:center;padding:20px;display:none}
+.modal-overlay.show{display:flex}
+.modal{background:var(--card);border-radius:var(--radius);padding:28px;max-width:340px;width:100%;text-align:center;border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.modal h3{margin-bottom:18px;font-weight:800}
+.modal .btn{margin-top:10px}
+
+/* Animations */
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.pulse{animation:pulse 1s ease infinite}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .4s ease}
+@keyframes glow{0%,100%{box-shadow:0 0 20px rgba(255,107,53,.1)}50%{box-shadow:0 0 30px rgba(255,107,53,.2)}}
+.glow{animation:glow 2s ease infinite}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* Rest day special */
+.rest-day-content{text-align:center;padding:50px 24px}
+.rest-day-icon{font-size:72px;margin-bottom:20px}
+.rest-day-text{font-size:18px;color:var(--muted);line-height:1.7;font-weight:500}
+
+/* Hero section on dashboard */
+.hero-section{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:22px;margin-bottom:14px;box-shadow:0 2px 12px rgba(0,0,0,.3);position:relative;overflow:hidden}
+.hero-section::before{content:'';position:absolute;top:-50%;right:-30%;width:200px;height:200px;background:radial-gradient(circle,rgba(255,107,53,.08) 0%,transparent 70%);border-radius:50%}
+
+/* Exercise cards with accent stripe */
+.exercise-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:12px;box-shadow:0 2px 12px rgba(0,0,0,.2);position:relative;overflow:hidden}
+.exercise-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent);border-radius:var(--radius) 0 0 var(--radius)}
+.exercise-card.rest::before{background:var(--warning)}
+.exercise-card.pull::before{background:var(--success)}
+</style>
+</head>
+<body>
+
+<!-- ========== DASHBOARD ========== -->
+<div id="page-dashboard" class="page active">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <img src="icon-512.png" alt="" style="width:36px;height:36px;border-radius:10px;object-fit:cover">
+      <h1 style="margin:0">循环健身</h1>
+    </div>
+    <button class="btn-ghost btn-sm" onclick="showShiftModal()" style="width:auto;font-size:12px">手动调整</button>
+  </div>
+
+  <div id="cycle-info"></div>
+
+  <div id="today-workout" style="margin-top:16px"></div>
+
+  <div style="margin-top:20px">
+    <button class="btn btn-primary" id="btn-start-today" onclick="goToEditor()" style="font-size:18px;height:56px">
+      开始今日训练
+    </button>
+  </div>
+
+  <div id="upcoming" style="margin-top:24px"></div>
+</div>
+
+<!-- ========== EDITOR ========== -->
+<div id="page-editor" class="page">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+    <button class="btn-ghost btn-sm" onclick="navigateTo('dashboard')" style="width:auto">← 返回</button>
+    <h2 style="margin:0;flex:1" id="editor-title">调整训练</h2>
+  </div>
+  <div id="editor-exercises"></div>
+  <div style="margin-top:20px">
+    <button class="btn btn-primary" onclick="startWorkout()" style="font-size:18px;height:56px">
+      开始训练
+    </button>
+  </div>
+</div>
+
+<!-- ========== TIMER ========== -->
+<div id="page-timer">
+  <div class="timer-header">
+    <div class="timer-exercise" id="timer-exercise-name">--</div>
+    <div class="timer-set-info" id="timer-set-info">--</div>
+    <div id="timer-weight-info" style="font-size:13px;color:var(--muted);margin-top:4px;font-weight:500"></div>
+  </div>
+  <div class="timer-body">
+    <div class="timer-phase" id="timer-phase">准备</div>
+    <div class="timer-big" id="timer-display">0<span class="unit">秒</span></div>
+    <div class="timer-rhythm" id="timer-rhythm"></div>
+    <div class="timer-rep-count" id="timer-rep-count"></div>
+    <button class="timer-action-btn start" id="timer-action-btn" onclick="timerAction()">开始本组</button>
+  </div>
+  <div class="timer-bottom">
+    <button onclick="timerPause()">暂停</button>
+    <button onclick="timerSkip()">跳过</button>
+    <button onclick="timerRedo()">重做本组</button>
+    <button onclick="timerEnd()">结束训练</button>
+  </div>
+</div>
+
+<!-- ========== HISTORY ========== -->
+<div id="page-history" class="page">
+  <h1>训练记录</h1>
+  <div id="history-list"></div>
+  <div id="history-empty" style="text-align:center;padding:60px 20px;color:var(--muted);display:none">
+    <div style="font-size:48px;margin-bottom:12px">📋</div>
+    <div>还没有训练记录</div>
+    <div style="font-size:13px;margin-top:4px">完成第一次训练后会自动记录</div>
+  </div>
+</div>
+
+<!-- ========== HISTORY DETAIL ========== -->
+<div id="page-history-detail" class="page">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+    <button class="btn-ghost btn-sm" onclick="navigateTo('history')" style="width:auto">← 返回</button>
+    <h2 style="margin:0" id="detail-title">训练详情</h2>
+  </div>
+  <div id="detail-content"></div>
+</div>
+
+<!-- ========== PROGRESS ========== -->
+<div id="page-progress" class="page">
+  <h1>重量进展</h1>
+  <div id="progress-content"></div>
+  <div id="progress-empty" style="text-align:center;padding:60px 20px;color:var(--muted);display:none">
+    <div style="font-size:48px;margin-bottom:12px">📈</div>
+    <div>还没有重量记录</div>
+    <div style="font-size:13px;margin-top:4px">完成训练并记录重量后，这里会展示进展</div>
+  </div>
+</div>
+
+<!-- ========== PROGRESS EXERCISE DETAIL ========== -->
+<div id="page-progress-exercise" class="page">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+    <button class="btn-ghost btn-sm" onclick="navigateTo('progress')" style="width:auto">← 返回</button>
+    <h2 style="margin:0" id="progress-ex-title">动作进展</h2>
+  </div>
+  <div id="progress-ex-content"></div>
+</div>
+
+<!-- ========== SUMMARY ========== -->
+<div id="page-summary" class="page">
+  <h1>🎉 训练完成</h1>
+  <div id="summary-content"></div>
+  <div style="margin-top:24px">
+    <button class="btn btn-primary" onclick="saveAndFinish()">保存记录</button>
+  </div>
+</div>
+
+<!-- ========== SHIFT MODAL ========== -->
+<div class="modal-overlay" id="shift-modal">
+  <div class="modal">
+    <h3>调整循环</h3>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:16px">当前循环会被手动推进或回退一天</p>
+    <button class="btn btn-secondary" onclick="shiftCycle(-1)" style="margin-bottom:8px">← 回退一天</button>
+    <button class="btn btn-secondary" onclick="shiftCycle(1)" style="margin-bottom:8px">前进一天 →</button>
+    <button class="btn btn-ghost" onclick="hideShiftModal()">取消</button>
+  </div>
+</div>
+
+<!-- ========== BOTTOM NAV ========== -->
+<div id="bottom-nav">
+  <button class="active" onclick="navigateTo('dashboard')">
+    <svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+    首页
+  </button>
+  <button onclick="navigateTo('progress')">
+    <svg viewBox="0 0 24 24"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+    进展
+  </button>
+  <button onclick="navigateTo('history')">
+    <svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+    记录
+  </button>
+</div>
+
+<script>
+/* ============================================================
+   CONFIG & DATA
+   ============================================================ */
+const CYCLE_DAYS = [
+  { key: 'pull', label: '拉日', sub: '背+二头+腹部', badgeClass: 'pull' },
+  { key: 'push', label: '推日', sub: '胸+三头+腹部', badgeClass: 'push' },
+  { key: 'rest', label: '主动恢复日', sub: '跑步/散步/拉伸', badgeClass: 'rest' }
+];
+
+const DEFAULT_EXERCISES = {
+  pull: [
+    { id:'chinup', name:'引体向上', sets:[
+      {reps:12,rest:90,weight:0},{reps:10,rest:90,weight:0},{reps:8,rest:90,weight:0},{reps:6,rest:60,weight:0}
+    ], rhythm:[3,3] },
+    { id:'bicep_curl', name:'二头弯举', sets:[
+      {reps:12,rest:60,weight:0},{reps:10,rest:60,weight:0},{reps:10,rest:60,weight:0},{reps:12,rest:60,weight:0}
+    ], rhythm:[3,3] },
+    { id:'hammer_curl', name:'锤式弯举', sets:[
+      {reps:12,rest:60,weight:0},{reps:10,rest:60,weight:0},{reps:10,rest:60,weight:0},{reps:12,rest:60,weight:0}
+    ], rhythm:[3,3] },
+    { id:'abs_pull', name:'腹部', sets:[
+      {reps:15,rest:30,weight:0},{reps:15,rest:30,weight:0},{reps:15,rest:30,weight:0},{reps:15,rest:30,weight:0}
+    ], rhythm:null }
+  ],
+  push: [
+    { id:'db_press', name:'哑铃卧推', sets:[
+      {reps:12,rest:90,weight:0},{reps:10,rest:90,weight:0},{reps:8,rest:90,weight:0},{reps:10,rest:60,weight:0}
+    ], rhythm:[3,3] },
+    { id:'incline_press', name:'上斜哑铃卧推', sets:[
+      {reps:12,rest:90,weight:0},{reps:10,rest:90,weight:0},{reps:8,rest:90,weight:0},{reps:10,rest:60,weight:0}
+    ], rhythm:[3,3] },
+    { id:'dips', name:'双杠臂屈伸', sets:[
+      {reps:12,rest:60,weight:0},{reps:10,rest:60,weight:0},{reps:8,rest:60,weight:0},{reps:10,rest:60,weight:0}
+    ], rhythm:[3,3] },
+    { id:'abs_push', name:'腹部', sets:[
+      {reps:15,rest:30,weight:0},{reps:15,rest:30,weight:0},{reps:15,rest:30,weight:0},{reps:15,rest:30,weight:0}
+    ], rhythm:null }
+  ]
+};
+
+/* ============================================================
+   STORAGE
+   ============================================================ */
+const S = {
+  get(k, def) { try { const v=localStorage.getItem('fit_'+k); return v?JSON.parse(v):def; } catch(e){ return def; } },
+  set(k, v) { localStorage.setItem('fit_'+k, JSON.stringify(v)); }
+};
+
+/* ============================================================
+   CYCLE LOGIC
+   ============================================================ */
+function getCycleDay() {
+  return S.get('cycleDay', 1);
+}
+function setCycleDay(d) {
+  S.set('cycleDay', ((d-1)%3+3)%3+1); // ensure 1-3
+  renderDashboard();
+}
+function advanceCycle() {
+  setCycleDay(getCycleDay()+1);
+}
+
+function shiftCycle(dir) {
+  setCycleDay(getCycleDay()+dir);
+  hideShiftModal();
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+const pages = ['dashboard','editor','timer','history','history-detail','summary','progress','progress-exercise'];
+function navigateTo(page) {
+  pages.forEach(p => {
+    const el = document.getElementById('page-'+p);
+    if(el) el.classList.toggle('active', p===page);
+  });
+  // Update nav
+  document.querySelectorAll('#bottom-nav button').forEach((b,i) => {
+    const targets = ['dashboard','progress','history'];
+    b.classList.toggle('active', targets[i]===page);
+  });
+  // Show/hide nav
+  const hideNav = ['timer','summary'].includes(page);
+  document.getElementById('bottom-nav').style.display = hideNav ? 'none' : 'flex';
+
+  if(page==='dashboard') renderDashboard();
+  if(page==='history') renderHistory();
+  if(page==='progress') renderProgress();
+}
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+function renderDashboard() {
+  const day = getCycleDay();
+  const info = CYCLE_DAYS[day-1];
+  const isRest = info.key === 'rest';
+
+  // Cycle info
+  document.getElementById('cycle-info').innerHTML = `
+    <div class="hero-section">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+        <span class="cycle-badge ${info.badgeClass}">循环第${day}天</span>
+        <span style="color:var(--muted);font-size:14px;font-weight:500">${info.label} · ${info.sub}</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${day/3*100}%"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:500;margin-top:6px">
+        <span>第1天 拉日</span><span>第2天 推日</span><span>第3天 恢复</span>
+      </div>
+    </div>
+  `;
+
+  // Today's workout
+  const workoutEl = document.getElementById('today-workout');
+  if(isRest) {
+    workoutEl.innerHTML = `
+      <div class="card rest-day-content">
+        <div class="rest-day-icon">🏃</div>
+        <div class="rest-day-text">今日主动恢复<br>建议30分钟中低强度有氧<br>跑步 · 散步 · 拉伸</div>
+      </div>
+    `;
+    document.getElementById('btn-start-today').style.display = 'none';
+    // Show a "mark rest done" button instead
+    const restBtn = document.createElement('button');
+    restBtn.className = 'btn btn-secondary';
+    restBtn.style.cssText = 'font-size:16px;height:48px;margin-top:16px';
+    restBtn.textContent = '标记恢复完成 → 推进循环';
+    restBtn.onclick = function() { advanceCycle(); };
+    document.getElementById('today-workout').appendChild(restBtn);
+  } else {
+    const exercises = getUserExercises(info.key);
+    workoutEl.innerHTML = `
+      <div class="exercise-card ${info.badgeClass}">
+        <h3 style="margin-bottom:14px">今日动作</h3>
+        ${exercises.map(ex => {
+          const weights = ex.sets.map(s => s.weight).filter(w => w > 0);
+          const weightStr = weights.length > 0 ? ` · ${weights.join('/')}kg` : '';
+          return `
+          <div class="exercise-item">
+            <span class="exercise-name">${ex.name}</span>
+            <span class="exercise-meta">${ex.sets.length}组 · ${ex.sets.map(s=>s.reps).join('/')}次${weightStr}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+    document.getElementById('btn-start-today').style.display = '';
+  }
+
+  // Upcoming
+  const upcoming = [];
+  for(let i=1;i<=2;i++){
+    const d = ((day-1+i)%3)+1;
+    upcoming.push(CYCLE_DAYS[d-1]);
+  }
+  document.getElementById('upcoming').innerHTML = `
+    <div class="day-label">接下来的训练</div>
+    ${upcoming.map((u,i) => `
+      <div class="card-sm exercise-card ${u.badgeClass}" style="display:flex;align-items:center;justify-content:space-between">
+        <span style="font-size:14px;font-weight:500">${u.label} · ${u.sub}</span>
+        <span class="cycle-badge ${u.badgeClass}" style="font-size:11px;padding:3px 10px">${i===0?'明天':'后天'}</span>
+      </div>
+    `).join('')}
+  `;
+}
+
+/* ============================================================
+   USER EXERCISE CONFIG
+   ============================================================ */
+function getUserExercises(dayKey) {
+  const saved = S.get('exercises_'+dayKey, null);
+  if(saved) return saved;
+  return JSON.parse(JSON.stringify(DEFAULT_EXERCISES[dayKey] || []));
+}
+function saveUserExercises(dayKey, exercises) {
+  S.set('exercises_'+dayKey, exercises);
+}
+
+/* ============================================================
+   EDITOR
+   ============================================================ */
+let editorDayKey = '';
+
+function goToEditor() {
+  const day = getCycleDay();
+  const info = CYCLE_DAYS[day-1];
+  if(info.key === 'rest') return;
+  editorDayKey = info.key;
+  renderEditor();
+  navigateTo('editor');
+}
+
+function renderEditor() {
+  const info = CYCLE_DAYS.find(d => d.key === editorDayKey);
+  document.getElementById('editor-title').textContent = info.label + ' · 调整训练';
+  const exercises = getUserExercises(editorDayKey);
+  const container = document.getElementById('editor-exercises');
+
+  container.innerHTML = exercises.map((ex, ei) => `
+    <div class="editor-exercise">
+      <div class="editor-exercise-header" onclick="toggleEditorBody(this)">
+        <span class="name">${ex.name}${ex.rhythm ? ' (上'+ex.rhythm[0]+'下'+ex.rhythm[1]+')' : ' (1分钟计时)'}</span>
+        <span style="color:var(--muted);font-size:13px">${ex.sets.length}组 ▼</span>
+      </div>
+      <div class="editor-exercise-body">
+        <div style="display:flex;gap:8px;margin-bottom:8px;font-size:11px;color:var(--muted);padding:0 32px 0 32px">
+          <span style="width:24px;text-align:center">#</span>
+          <span style="flex:1;text-align:center">次数</span>
+          <span style="flex:1;text-align:center">休息(秒)</span>
+          <span style="flex:1;text-align:center">重量(kg)</span>
+          <span style="width:40px"></span>
+        </div>
+        ${ex.sets.map((s, si) => `
+          <div class="editor-set">
+            <span class="set-num">${si+1}</span>
+            <label>次数<input type="number" value="${s.reps}" min="1" max="99" onchange="updateSet(${ei},${si},'reps',this.value)"></label>
+            <label>休息<input type="number" value="${s.rest}" min="5" max="300" step="5" onchange="updateSet(${ei},${si},'rest',this.value)"></label>
+            <label>重量<input type="number" value="${s.weight||''}" min="0" max="999" step="0.5" placeholder="0" onchange="updateSet(${ei},${si},'weight',this.value)"></label>
+            ${ex.sets.length > 1 ? `<button class="remove-set" onclick="removeSet(${ei},${si})">✕</button>` : '<span style="width:40px"></span>'}
+          </div>
+        `).join('')}
+        <button class="btn-add-set" onclick="addSet(${ei})">+ 添加一组</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleEditorBody(header) {
+  const body = header.nextElementSibling;
+  body.style.display = body.style.display === 'none' ? '' : 'none';
+}
+
+function updateSet(ei, si, field, value) {
+  const exercises = getUserExercises(editorDayKey);
+  if(field === 'weight') {
+    exercises[ei].sets[si][field] = parseFloat(value) || 0;
+  } else {
+    exercises[ei].sets[si][field] = parseInt(value) || 0;
+  }
+  saveUserExercises(editorDayKey, exercises);
+}
+
+function addSet(ei) {
+  const exercises = getUserExercises(editorDayKey);
+  const lastSet = exercises[ei].sets[exercises[ei].sets.length-1];
+  exercises[ei].sets.push({reps:lastSet.reps, rest:lastSet.rest, weight:0});
+  saveUserExercises(editorDayKey, exercises);
+  renderEditor();
+}
+
+function removeSet(ei, si) {
+  const exercises = getUserExercises(editorDayKey);
+  if(exercises[ei].sets.length <= 1) return;
+  exercises[ei].sets.splice(si, 1);
+  saveUserExercises(editorDayKey, exercises);
+  renderEditor();
+}
+
+/* ============================================================
+   TIMER ENGINE
+   ============================================================ */
+let TM = {
+  exercises: [],
+  currentExercise: 0,
+  currentSet: 0,
+  phase: 'idle', // idle, ready, working, resting, exercise_done, workout_done
+  isPaused: false,
+  timer: null,
+  countdown: 0,
+  rhythmTimer: null,
+  rhythmPhase: 'up', // up or down
+  rhythmCount: 0,
+  currentRep: 0,
+  workoutLog: [],
+  startTimestamp: null,
+  startCycleDay: 1, // save cycle day at workout start
+};
+
+function startWorkout() {
+  const exercises = getUserExercises(editorDayKey);
+  TM.exercises = JSON.parse(JSON.stringify(exercises));
+  TM.currentExercise = 0;
+  TM.currentSet = 0;
+  TM.phase = 'ready';
+  TM.isPaused = false;
+  TM.workoutLog = [];
+  TM.startTimestamp = Date.now();
+  TM.startCycleDay = getCycleDay(); // save before advancing
+  navigateTo('timer');
+  renderTimer();
+  speak('开始训练');
+}
+
+function renderTimer() {
+  const ex = TM.exercises[TM.currentExercise];
+  const setInfo = `第 ${TM.currentSet+1}/${ex.sets.length} 组`;
+
+  document.getElementById('timer-exercise-name').textContent = ex.name;
+  document.getElementById('timer-set-info').textContent = setInfo;
+
+  // Weight info
+  const weightEl = document.getElementById('timer-weight-info');
+  const currentWeight = ex.sets[TM.currentSet].weight || 0;
+  if(TM.phase === 'ready' || TM.phase === 'working') {
+    // Find last workout of same type for this exercise
+    const lastWeight = getLastWeight(ex.name, TM.currentSet);
+    let weightHtml = '';
+    if(currentWeight > 0) {
+      weightHtml = `重量 <span style="color:var(--accent);font-weight:700">${currentWeight}kg</span>`;
+    } else {
+      weightHtml = `重量 <span style="opacity:.5">未设置</span>`;
+    }
+    if(lastWeight > 0) {
+      weightHtml += ` <span style="font-size:11px;opacity:.6">（上次${lastWeight}kg）</span>`;
+    }
+    weightEl.innerHTML = weightHtml;
+  } else {
+    weightEl.innerHTML = '';
+  }
+
+  const phaseEl = document.getElementById('timer-phase');
+  const displayEl = document.getElementById('timer-display');
+  const rhythmEl = document.getElementById('timer-rhythm');
+  const repEl = document.getElementById('timer-rep-count');
+  const actionBtn = document.getElementById('timer-action-btn');
+
+  // Only clear rhythm display when not in working phase (rhythm updates itself during work)
+  if(TM.phase !== 'working') {
+    rhythmEl.innerHTML = '';
+    repEl.textContent = '';
+  }
+
+  switch(TM.phase) {
+    case 'ready':
+      phaseEl.className = 'timer-phase work';
+      phaseEl.textContent = '准备';
+      displayEl.innerHTML = ex.rhythm ? `${ex.sets[TM.currentSet].reps}<span class="unit">次</span>` : `60<span class="unit">秒</span>`;
+      actionBtn.textContent = '开始本组';
+      actionBtn.className = 'timer-action-btn start';
+      break;
+    case 'working':
+      phaseEl.className = 'timer-phase work';
+      if(ex.rhythm) {
+        phaseEl.textContent = '训练中';
+        displayEl.innerHTML = `${TM.currentRep}<span class="unit">/${ex.sets[TM.currentSet].reps}次</span>`;
+      } else {
+        phaseEl.textContent = '腹部计时';
+        displayEl.innerHTML = `${TM.countdown}<span class="unit">秒</span>`;
+      }
+      actionBtn.textContent = '完成本组';
+      actionBtn.className = 'timer-action-btn start';
+      break;
+    case 'resting':
+      phaseEl.className = 'timer-phase rest';
+      phaseEl.textContent = '休息';
+      displayEl.innerHTML = `${TM.countdown}<span class="unit">秒</span>`;
+      actionBtn.textContent = '跳过休息';
+      actionBtn.className = 'timer-action-btn rest-start';
+      break;
+    case 'set_done':
+      phaseEl.className = 'timer-phase done';
+      phaseEl.textContent = '本组完成 ✓';
+      displayEl.innerHTML = '✓';
+      // This phase should not be reached anymore (afterRest goes to exercise_done for last set)
+      actionBtn.textContent = '开始下一组';
+      actionBtn.className = 'timer-action-btn next';
+      break;
+    case 'exercise_done':
+      phaseEl.className = 'timer-phase done';
+      phaseEl.textContent = `${ex.name} 完成`;
+      displayEl.innerHTML = '✓';
+      if(TM.currentExercise < TM.exercises.length - 1) {
+        actionBtn.textContent = '下一个动作';
+        actionBtn.className = 'timer-action-btn next';
+      } else {
+        actionBtn.textContent = '完成训练';
+        actionBtn.className = 'timer-action-btn complete';
+      }
+      break;
+    case 'workout_done':
+      phaseEl.className = 'timer-phase done';
+      phaseEl.textContent = '训练完成!';
+      displayEl.innerHTML = '🎉';
+      actionBtn.textContent = '查看记录';
+      actionBtn.className = 'timer-action-btn complete';
+      break;
+  }
+}
+
+function timerAction() {
+  if(TM.isPaused) return;
+  const ex = TM.exercises[TM.currentExercise];
+
+  switch(TM.phase) {
+    case 'ready':
+      startSet();
+      break;
+    case 'working':
+      completeSet();
+      break;
+    case 'resting':
+      skipRest();
+      break;
+    case 'set_done':
+      TM.currentSet++;
+      TM.phase = 'ready';
+      speak(`第${TM.currentSet+1}组`);
+      renderTimer();
+      break;
+    case 'exercise_done':
+      if(TM.currentExercise < TM.exercises.length - 1) {
+        TM.currentExercise++;
+        TM.currentSet = 0;
+        TM.phase = 'ready';
+        speak(TM.exercises[TM.currentExercise].name);
+      } else {
+        TM.phase = 'workout_done';
+        finishWorkout();
+      }
+      renderTimer();
+      break;
+    case 'workout_done':
+      showSummary();
+      break;
+  }
+}
+
+function startSet() {
+  const ex = TM.exercises[TM.currentExercise];
+  TM.phase = 'working';
+  TM.currentRep = 0;
+
+  if(ex.rhythm) {
+    // Rhythm-based: count 上3下3 for each rep
+    speak('开始');
+    startRhythm(false);
+  } else {
+    // Abs: 60-second countdown
+    TM.countdown = 60;
+    speak('开始');
+    TM.timer = setInterval(() => {
+      if(TM.isPaused) return;
+      TM.countdown--;
+      if(TM.countdown <= 3 && TM.countdown > 0) beep();
+      if(TM.countdown <= 0) {
+        clearInterval(TM.timer);
+        completeSet();
+      }
+      renderTimer();
+    }, 1000);
+  }
+  renderTimer();
+}
+
+function startRhythm(fromCurrentState) {
+  const ex = TM.exercises[TM.currentExercise];
+  const targetReps = ex.sets[TM.currentSet].reps;
+  const upTime = ex.rhythm[0];
+  const downTime = ex.rhythm[1];
+
+  // Only reset rhythm state if not resuming from pause
+  if(!fromCurrentState) {
+    TM.rhythmPhase = 'up';
+    TM.rhythmCount = upTime;
+  }
+
+  function tick() {
+    if(TM.isPaused) return;
+    if(TM.phase !== 'working') return;
+
+    const rhythmEl = document.getElementById('timer-rhythm');
+    const repEl = document.getElementById('timer-rep-count');
+
+    if(TM.rhythmPhase === 'up') {
+      rhythmEl.innerHTML = `<span class="up">上 ${TM.rhythmCount}</span>`;
+      if(TM.rhythmCount === upTime) playAudio('up'); // Voice: "上"
+      TM.rhythmCount--;
+      if(TM.rhythmCount <= 0) {
+        TM.rhythmPhase = 'down';
+        TM.rhythmCount = downTime;
+      }
+    } else {
+      rhythmEl.innerHTML = `<span class="down">下 ${TM.rhythmCount}</span>`;
+      if(TM.rhythmCount === downTime) playAudio('down'); // Voice: "下"
+      TM.rhythmCount--;
+      if(TM.rhythmCount <= 0) {
+        TM.currentRep++;
+        repEl.textContent = `${TM.currentRep} / ${targetReps} 次`;
+        if(TM.currentRep >= targetReps) {
+          rhythmEl.innerHTML = '';
+          completeSet();
+          return;
+        }
+        TM.rhythmPhase = 'up';
+        TM.rhythmCount = upTime;
+      }
+    }
+
+    document.getElementById('timer-display').innerHTML = `${TM.currentRep}<span class="unit">/${targetReps}次</span>`;
+    TM.rhythmTimer = setTimeout(tick, 1000);
+  }
+
+  tick();
+}
+
+function completeSet() {
+  clearAllTimers();
+  const ex = TM.exercises[TM.currentExercise];
+
+  // Log this set
+  if(!TM.workoutLog[TM.currentExercise]) TM.workoutLog[TM.currentExercise] = { name: ex.name, sets: [] };
+  TM.workoutLog[TM.currentExercise].sets.push({
+    setNum: TM.currentSet + 1,
+    targetReps: ex.sets[TM.currentSet].reps,
+    actualReps: ex.rhythm ? TM.currentRep : 60,
+    weight: ex.sets[TM.currentSet].weight || 0
+  });
+
+  speak('完成');
+  beep(660);
+
+  // Decide next phase
+  const isLastSet = TM.currentSet >= ex.sets.length - 1;
+  const isLastExercise = TM.currentExercise >= TM.exercises.length - 1;
+
+  if(isLastSet && isLastExercise) {
+    // Last set of last exercise - skip rest, go directly to done
+    finishExercise();
+  } else {
+    // Start rest
+    const restTime = ex.sets[TM.currentSet].rest;
+    TM.phase = 'resting';
+    TM.countdown = restTime;
+    speak(`休息${restTime}秒`);
+    renderTimer();
+
+    TM.timer = setInterval(() => {
+      if(TM.isPaused) return;
+      TM.countdown--;
+      if(TM.countdown <= 3 && TM.countdown > 0) beep();
+      if(TM.countdown <= 0) {
+        clearInterval(TM.timer);
+        afterRest();
+      }
+      renderTimer();
+    }, 1000);
+  }
+}
+
+function afterRest() {
+  const ex = TM.exercises[TM.currentExercise];
+  if(TM.currentSet < ex.sets.length - 1) {
+    // Still more sets in this exercise
+    TM.phase = 'set_done';
+    speak('完成');
+  } else {
+    // Last set done, move to exercise_done
+    TM.phase = 'exercise_done';
+    speak(`${ex.name} 完成`);
+  }
+  renderTimer();
+}
+
+function skipRest() {
+  clearInterval(TM.timer);
+  afterRest();
+}
+
+function finishExercise() {
+  TM.phase = 'exercise_done';
+  const ex = TM.exercises[TM.currentExercise];
+  speak(`${ex.name} 完成`);
+  renderTimer();
+}
+
+function finishWorkout() {
+  TM.phase = 'workout_done';
+  speak('训练完成');
+  // Advance cycle
+  advanceCycle();
+  renderTimer();
+}
+
+function timerPause() {
+  TM.isPaused = !TM.isPaused;
+  const btn = document.querySelector('.timer-bottom button:first-child');
+  btn.textContent = TM.isPaused ? '继续' : '暂停';
+  if(!TM.isPaused) {
+    // Resume rhythm if we were working
+    const ex = TM.exercises[TM.currentExercise];
+    if(TM.phase === 'working' && ex.rhythm) {
+      startRhythm(true); // resume from current state
+    }
+  }
+}
+
+function timerSkip() {
+  clearAllTimers();
+  const ex = TM.exercises[TM.currentExercise];
+
+  if(TM.phase === 'working') {
+    // Skip current set
+    if(TM.currentSet < ex.sets.length - 1) {
+      TM.currentSet++;
+      TM.phase = 'ready';
+      speak(`第${TM.currentSet+1}组`);
+    } else if(TM.currentExercise < TM.exercises.length - 1) {
+      TM.currentExercise++;
+      TM.currentSet = 0;
+      TM.phase = 'ready';
+      speak(TM.exercises[TM.currentExercise].name);
+    } else {
+      finishWorkout();
+    }
+  } else if(TM.phase === 'resting') {
+    skipRest();
+  } else {
+    // In between phases, advance
+    timerAction();
+  }
+  renderTimer();
+}
+
+function timerRedo() {
+  clearAllTimers();
+  TM.phase = 'ready';
+  TM.isPaused = false;
+  // Remove last log entry for this set if exists
+  if(TM.workoutLog[TM.currentExercise]) {
+    TM.workoutLog[TM.currentExercise].sets.pop();
+  }
+  speak('重做');
+  renderTimer();
+}
+
+function timerEnd() {
+  if(confirm('确定要结束训练吗？已完成的动作会被记录。')) {
+    clearAllTimers();
+    if(TM.workoutLog.length > 0 || TM.phase === 'working') {
+      // Log current set if in progress
+      if(TM.phase === 'working') {
+        const ex = TM.exercises[TM.currentExercise];
+        if(!TM.workoutLog[TM.currentExercise]) TM.workoutLog[TM.currentExercise] = { name: ex.name, sets: [] };
+        TM.workoutLog[TM.currentExercise].sets.push({
+          setNum: TM.currentSet + 1,
+          targetReps: ex.sets[TM.currentSet].reps,
+          actualReps: ex.rhythm ? TM.currentRep : 60 - TM.countdown,
+          weight: ex.sets[TM.currentSet].weight || 0
+        });
+      }
+      advanceCycle();
+      showSummary();
+    } else {
+      navigateTo('dashboard');
+    }
+  }
+}
+
+function clearAllTimers() {
+  clearInterval(TM.timer);
+  clearTimeout(TM.rhythmTimer);
+  TM.timer = null;
+  TM.rhythmTimer = null;
+}
+
+/* ============================================================
+   SUMMARY
+   ============================================================ */
+function showSummary() {
+  const day = CYCLE_DAYS.find(d => d.key === editorDayKey);
+  const duration = Math.round((Date.now() - TM.startTimestamp) / 60000);
+
+  let html = `
+    <div class="card" style="text-align:center;margin-bottom:16px">
+      <div style="font-size:14px;color:var(--muted)">${day.label} · 用时${duration}分钟</div>
+    </div>
+  `;
+
+  // Find previous workout of same type for comparison
+  const history = S.get('history', []);
+  const prevSameType = history.find(r => r.dayKey === editorDayKey);
+
+  TM.workoutLog.forEach((log, i) => {
+    if(!log) return;
+    const prevEx = prevSameType ? prevSameType.exercises.find(e => e.name === log.name) : null;
+
+    html += `
+      <div class="summary-exercise">
+        <h3>${log.name}</h3>
+        <div class="summary-set-row" style="color:var(--muted);font-size:12px;border-bottom:1px solid var(--border)">
+          <span>组</span><span>目标</span><span>实际</span><span>重量(kg)</span>
+          ${prevEx ? '<span style="color:var(--success);font-size:11px">上次</span>' : ''}
+        </div>
+        ${log.sets.map((s, si) => {
+          const prevSet = prevEx && prevEx.sets[si] ? prevEx.sets[si] : null;
+          const diff = prevSet && s.weight > 0 && prevSet.weight > 0 ? s.weight - prevSet.weight : 0;
+          let diffHtml = '';
+          if(diff > 0) diffHtml = ` <span style="color:var(--success);font-size:11px">+${diff}</span>`;
+          else if(diff < 0) diffHtml = ` <span style="color:var(--danger);font-size:11px">${diff}</span>`;
+
+          return `
+          <div class="summary-set-row">
+            <span>第${s.setNum}组</span>
+            <span>${s.targetReps}次</span>
+            <span style="color:${s.actualReps >= s.targetReps ? 'var(--success)' : 'var(--warning)'}">${s.actualReps}</span>
+            <span class="weight-input">
+              <input type="number" value="${s.weight}" min="0" step="0.5" onchange="updateLogWeight(${i},${s.setNum-1},this.value)">
+              <span>kg${diffHtml}</span>
+            </span>
+            ${prevEx ? `<span style="color:var(--success);opacity:.7;font-size:12px">${prevSet && prevSet.weight > 0 ? prevSet.weight + 'kg' : '-'}</span>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+  });
+
+  document.getElementById('summary-content').innerHTML = html;
+  navigateTo('summary');
+}
+
+function updateLogWeight(exIdx, setIdx, val) {
+  if(TM.workoutLog[exIdx]) {
+    TM.workoutLog[exIdx].sets[setIdx].weight = parseFloat(val) || 0;
+  }
+}
+
+function saveAndFinish() {
+  // Save workout to history
+  const history = S.get('history', []);
+  const day = CYCLE_DAYS.find(d => d.key === editorDayKey);
+
+  const record = {
+    date: new Date().toISOString().slice(0, 10),
+    timestamp: Date.now(),
+    cycleDay: TM.startCycleDay,
+    dayKey: editorDayKey,
+    dayLabel: day.label,
+    duration: Math.round((Date.now() - TM.startTimestamp) / 60000),
+    exercises: TM.workoutLog.filter(l => l).map(l => ({
+      name: l.name,
+      sets: l.sets.map(s => ({
+        setNum: s.setNum,
+        targetReps: s.targetReps,
+        actualReps: s.actualReps,
+        weight: s.weight
+      }))
+    }))
+  };
+
+  history.unshift(record);
+  // Keep only 90 days
+  if(history.length > 90) history.length = 90;
+  S.set('history', history);
+
+  // Also update exercise weights for next time
+  const exercises = getUserExercises(editorDayKey);
+  TM.workoutLog.forEach((log, i) => {
+    if(!log || !exercises[i]) return;
+    log.sets.forEach(s => {
+      if(s.weight > 0 && exercises[i].sets[s.setNum-1]) {
+        exercises[i].sets[s.setNum-1].weight = s.weight;
+      }
+    });
+  });
+  saveUserExercises(editorDayKey, exercises);
+
+  navigateTo('dashboard');
+  renderDashboard();
+}
+
+/* ============================================================
+   HISTORY
+   ============================================================ */
+
+// Get the weight used for a specific exercise+set in the last completed workout
+function getLastWeight(exerciseName, setIndex) {
+  const history = S.get('history', []);
+  for(let i = 0; i < history.length; i++) {
+    const ex = history[i].exercises.find(e => e.name === exerciseName);
+    if(ex && ex.sets[setIndex] && ex.sets[setIndex].weight > 0) {
+      return ex.sets[setIndex].weight;
+    }
+  }
+  return 0;
+}
+
+// Get all weight records for a specific exercise across all history
+function getWeightHistory(exerciseName) {
+  const history = S.get('history', []);
+  const records = [];
+  history.forEach(h => {
+    const ex = h.exercises.find(e => e.name === exerciseName);
+    if(ex) {
+      records.push({
+        date: h.date,
+        dayLabel: h.dayLabel,
+        sets: ex.sets.map(s => ({ setNum: s.setNum, reps: s.actualReps || s.targetReps, weight: s.weight }))
+      });
+    }
+  });
+  return records;
+}
+
+// Get all unique exercise names from history
+function getAllExerciseNames() {
+  const history = S.get('history', []);
+  const names = [];
+  history.forEach(h => {
+    h.exercises.forEach(ex => {
+      if(!names.includes(ex.name)) names.push(ex.name);
+    });
+  });
+  return names;
+}
+function renderHistory() {
+  const history = S.get('history', []);
+  const list = document.getElementById('history-list');
+  const empty = document.getElementById('history-empty');
+
+  if(history.length === 0) {
+    list.innerHTML = '';
+    empty.style.display = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  list.innerHTML = history.map((h, i) => {
+    const info = CYCLE_DAYS.find(d => d.key === h.dayKey) || CYCLE_DAYS[h.cycleDay-1];
+    return `
+      <div class="history-item" onclick="showHistoryDetail(${i})">
+        <div>
+          <div class="history-title">${h.dayLabel || info.label}</div>
+          <div class="history-date">${h.date} · ${h.duration}分钟</div>
+        </div>
+        <span class="history-badge cycle-badge ${info.badgeClass}" style="font-size:11px;padding:3px 10px">
+          第${h.cycleDay}天
+        </span>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ============================================================
+   PROGRESS
+   ============================================================ */
+function renderProgress() {
+  const names = getAllExerciseNames();
+  const contentEl = document.getElementById('progress-content');
+  const emptyEl = document.getElementById('progress-empty');
+
+  if(names.length === 0) {
+    contentEl.innerHTML = '';
+    emptyEl.style.display = '';
+    return;
+  }
+  emptyEl.style.display = 'none';
+
+  contentEl.innerHTML = names.map(name => {
+    const records = getWeightHistory(name);
+    const latest = records[0];
+    const prev = records[1];
+
+    // Find max weight across all sets in latest session
+    const latestMaxW = latest ? Math.max(...latest.sets.map(s => s.weight || 0)) : 0;
+    const prevMaxW = prev ? Math.max(...prev.sets.map(s => s.weight || 0)) : 0;
+    const diff = latestMaxW - prevMaxW;
+
+    let trendHtml = '';
+    if(diff > 0) trendHtml = `<span style="color:var(--success);font-weight:700;font-size:12px">↑${diff}kg</span>`;
+    else if(diff < 0) trendHtml = `<span style="color:var(--danger);font-weight:700;font-size:12px">↓${Math.abs(diff)}kg</span>`;
+    else if(latestMaxW > 0) trendHtml = `<span style="color:var(--muted);font-size:12px">→ 持平</span>`;
+
+    // Mini sparkline data: max weight per session, newest first
+    const sparkData = records.slice(0, 8).map(r => Math.max(...r.sets.map(s => s.weight || 0))).reverse();
+    const sparkHtml = sparkData.length >= 2 ? renderMiniSparkline(sparkData) : '';
+
+    return `
+      <div class="history-item" onclick="showProgressExercise('${name}')" style="flex-wrap:wrap;gap:8px">
+        <div style="flex:1;min-width:0">
+          <div class="history-title">${name}</div>
+          <div class="history-date">${latest ? latest.date : ''} · 训练${records.length}次</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          ${sparkHtml}
+          <div style="text-align:right">
+            <div style="font-weight:700;font-size:16px">${latestMaxW > 0 ? latestMaxW + 'kg' : '-'}</div>
+            ${trendHtml}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderMiniSparkline(data) {
+  if(data.length < 2) return '';
+  const w = 60, h = 24;
+  const max = Math.max(...data);
+  const min = Math.min(...data);
+  const range = max - min || 1;
+  const points = data.map((v, i) => {
+    const x = (i / (data.length - 1)) * w;
+    const y = h - ((v - min) / range) * (h - 4) - 2;
+    return `${x},${y}`;
+  }).join(' ');
+  return `<svg width="${w}" height="${h}" style="opacity:.6"><polyline points="${points}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+function showProgressExercise(name) {
+  const records = getWeightHistory(name);
+  document.getElementById('progress-ex-title').textContent = name + ' · 重量进展';
+
+  if(records.length === 0) {
+    document.getElementById('progress-ex-content').innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">暂无记录</div>';
+    navigateTo('progress-exercise');
+    return;
+  }
+
+  // Build a table: date × set number → weight
+  const maxSets = Math.max(...records.map(r => r.sets.length));
+  const latestMaxW = Math.max(...records[0].sets.map(s => s.weight || 0));
+  const oldestMaxW = Math.max(...records[records.length-1].sets.map(s => s.weight || 0));
+  const totalDiff = latestMaxW - oldestMaxW;
+
+  let summaryHtml = '';
+  if(totalDiff > 0) summaryHtml = `<span style="color:var(--success);font-weight:700">总进步 +${totalDiff}kg 🎉</span>`;
+  else if(totalDiff < 0) summaryHtml = `<span style="color:var(--danger);font-weight:700">总变化 ${totalDiff}kg</span>`;
+  else summaryHtml = `<span style="color:var(--muted)">总变化 持平</span>`;
+
+  let html = `
+    <div class="card" style="text-align:center;margin-bottom:16px">
+      <div style="font-size:13px;color:var(--muted);margin-bottom:4px">最大重量变化</div>
+      <div style="font-size:24px;font-weight:800">${oldestMaxW}kg → ${latestMaxW}kg</div>
+      <div style="margin-top:6px">${summaryHtml}</div>
+    </div>
+  `;
+
+  // Chart area: simple bar chart showing max weight per session
+  const chartData = records.slice(0, 10).reverse();
+  const chartMax = Math.max(...chartData.map(r => Math.max(...r.sets.map(s => s.weight || 0)))) || 1;
+  html += `<div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:12px">最大重量趋势</h3><div style="display:flex;align-items:flex-end;gap:4px;height:100px">`;
+  chartData.forEach(r => {
+    const maxW = Math.max(...r.sets.map(s => s.weight || 0));
+    const pct = (maxW / chartMax) * 85 + 15;
+    html += `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
+      <span style="font-size:10px;font-weight:600">${maxW > 0 ? maxW : ''}</span>
+      <div style="width:100%;height:${pct}%;background:var(--accent);border-radius:4px 4px 0 0;min-height:4px;opacity:.8"></div>
+      <span style="font-size:9px;color:var(--muted)">${r.date.slice(5)}</span>
+    </div>`;
+  });
+  html += `</div></div>`;
+
+  // Detail table
+  html += `<h3 style="margin-bottom:12px">详细记录</h3>`;
+  records.forEach(r => {
+    html += `
+      <div class="card-sm" style="margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+          <span style="font-weight:600;font-size:14px">${r.date}</span>
+          <span style="color:var(--muted);font-size:12px">${r.dayLabel}</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${r.sets.map(s => `
+            <div style="background:var(--bg);border-radius:8px;padding:6px 10px;font-size:12px;min-width:60px;text-align:center">
+              <div style="color:var(--muted);font-size:10px">第${s.setNum}组</div>
+              <div style="font-weight:700;color:${s.weight > 0 ? 'var(--accent)' : 'var(--muted)'}">${s.weight > 0 ? s.weight + 'kg' : '-'}</div>
+              <div style="color:var(--muted);font-size:10px">${s.reps}次</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  });
+
+  document.getElementById('progress-ex-content').innerHTML = html;
+  navigateTo('progress-exercise');
+}
+
+function showHistoryDetail(idx) {
+  const history = S.get('history', []);
+  const h = history[idx];
+  if(!h) return;
+
+  document.getElementById('detail-title').textContent = `${h.date} ${h.dayLabel}`;
+
+  // Find previous workout of same type for comparison
+  const prevSameType = history.slice(idx + 1).find(r => r.dayKey === h.dayKey);
+  const prevAny = history[idx + 1]; // fallback: any previous workout
+
+  let html = `<div class="card" style="margin-bottom:16px"><div style="color:var(--muted);font-size:14px">用时 ${h.duration} 分钟 · 循环第${h.cycleDay}天${prevSameType ? ` · <span style="color:var(--success)">可与上次对比 ↓</span>` : ''}</div></div>`;
+
+  h.exercises.forEach(ex => {
+    // Find this exercise in previous workout
+    const prevEx = prevSameType ? prevSameType.exercises.find(e => e.name === ex.name) : null;
+
+    html += `
+      <div class="summary-exercise">
+        <h3>${ex.name}</h3>
+        <div class="summary-set-row" style="color:var(--muted);font-size:12px;border-bottom:1px solid var(--border)">
+          <span>组</span><span>次数</span><span>重量</span>
+          ${prevEx ? '<span style="color:var(--success)">上次</span>' : ''}
+        </div>
+        ${ex.sets.map((s, si) => {
+          const prevSet = prevEx ? prevEx.sets[si] : null;
+          const weightDiff = prevSet && s.weight > 0 && prevSet.weight > 0 ? s.weight - prevSet.weight : 0;
+          let diffHtml = '';
+          if(weightDiff > 0) diffHtml = `<span style="color:var(--success);font-size:11px;font-weight:700"> +${weightDiff}</span>`;
+          else if(weightDiff < 0) diffHtml = `<span style="color:var(--danger);font-size:11px;font-weight:700"> ${weightDiff}</span>`;
+
+          return `
+            <div class="summary-set-row">
+              <span>第${s.setNum}组</span>
+              <span>${s.actualReps || s.targetReps}次</span>
+              <span>${s.weight > 0 ? s.weight + 'kg' + diffHtml : '-'}</span>
+              ${prevEx ? `<span style="color:var(--success);opacity:.8">${prevSet && prevSet.weight > 0 ? prevSet.weight + 'kg' : '-'}</span>` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  });
+
+  document.getElementById('detail-content').innerHTML = html;
+  navigateTo('history-detail');
+}
+
+/* ============================================================
+   SHIFT MODAL
+   ============================================================ */
+function showShiftModal() { document.getElementById('shift-modal').classList.add('show'); }
+function hideShiftModal() { document.getElementById('shift-modal').classList.remove('show'); }
+
+/* ============================================================
+   AUDIO - Local MP3 playback (generated by edge-tts)
+   ============================================================ */
+let audioCtx = null;
+function getAudioCtx() {
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function beep(freq = 520, dur = 80) {
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = freq;
+    gain.gain.value = 0.3;
+    osc.start();
+    osc.stop(ctx.currentTime + dur / 1000);
+  } catch(e) {}
+}
+
+// Audio cache - preload all MP3 files
+const audioCache = {};
+let audioPreloaded = false;
+
+function preloadAudio() {
+  if(audioPreloaded) return;
+  audioPreloaded = true;
+  const files = [
+    'start_workout','start','done','redo','workout_done',
+    'up','down',
+    'set_1','set_2','set_3','set_4','set_5','set_6','set_7','set_8',
+    'rest_30','rest_60','rest_90','rest_120','rest_150','rest_180',
+    'ex_chinup','ex_bicep_curl','ex_hammer_curl','ex_db_press','ex_incline_press','ex_dips','ex_abs',
+    'num_1','num_2','num_3','num_4','num_5','num_6','num_7','num_8','num_9','num_10',
+    'num_11','num_12','num_13','num_14','num_15','num_16','num_17','num_18','num_19','num_20'
+  ];
+  files.forEach(name => {
+    const a = new Audio('audio/' + name + '.mp3');
+    a.preload = 'auto';
+    audioCache[name] = a;
+  });
+}
+
+// Map exercise names to audio keys
+const exerciseAudioMap = {
+  '引体向上': 'ex_chinup',
+  '二头弯举': 'ex_bicep_curl',
+  '锤式弯举': 'ex_hammer_curl',
+  '哑铃卧推': 'ex_db_press',
+  '上斜哑铃卧推': 'ex_incline_press',
+  '双杠臂屈伸': 'ex_dips',
+  '腹部': 'ex_abs',
+  '腹部训练': 'ex_abs',
+};
+
+// Play a cached audio file by key
+function playAudio(key) {
+  const a = audioCache[key];
+  if(a) {
+    a.currentTime = 0;
+    a.play().catch(() => {});
+    return;
+  }
+  // Fallback: try speechSynthesis for unmapped text
+  fallbackSpeak(key);
+}
+
+// Speak using pre-generated audio or fallback to speechSynthesis
+function speak(text) {
+  // Try to map known phrases
+  const directMap = {
+    '开始训练': 'start_workout',
+    '开始': 'start',
+    '完成': 'done',
+    '重做': 'redo',
+    '训练完成': 'workout_done',
+    '训练完成！': 'workout_done',
+    '上': 'up',
+    '下': 'down',
+  };
+
+  // Check direct map
+  if(directMap[text] !== undefined) {
+    playAudio(directMap[text]);
+    return;
+  }
+
+  // Check exercise name map
+  if(exerciseAudioMap[text] !== undefined) {
+    playAudio(exerciseAudioMap[text]);
+    return;
+  }
+
+  // Check "第X组" pattern
+  const setMatch = text.match(/^第(\d+)组$/);
+  if(setMatch) {
+    const n = parseInt(setMatch[1]);
+    if(n >= 1 && n <= 8) {
+      playAudio('set_' + n);
+      return;
+    }
+  }
+
+  // Check "休息X秒" pattern
+  const restMatch = text.match(/^休息(\d+)秒$/);
+  if(restMatch) {
+    const sec = parseInt(restMatch[1]);
+    // We have rest_30, rest_60, rest_90, rest_120, rest_150, rest_180
+    if([30,60,90,120,150,180].includes(sec)) {
+      playAudio('rest_' + sec);
+      return;
+    }
+    // For other values, try to compose from number audio
+    // Play "休息" part (use rest_30 and cut it, or just play the number)
+    // Simpler: just play the number audio
+    if(sec >= 1 && sec <= 20) {
+      playAudio('num_' + sec);
+      return;
+    }
+    // For larger numbers, fallback to speechSynthesis
+    fallbackSpeak(text);
+    return;
+  }
+
+  // Check "X 完成" pattern (e.g., "引体向上 完成")
+  const doneMatch = text.match(/^(.+) 完成$/);
+  if(doneMatch) {
+    const exName = doneMatch[1].trim();
+    if(exerciseAudioMap[exName]) {
+      playAudio(exerciseAudioMap[exName]);
+      // Then play "done" after a short delay
+      setTimeout(() => playAudio('done'), 600);
+      return;
+    }
+  }
+
+  // Fallback to speechSynthesis for anything we can't map
+  fallbackSpeak(text);
+}
+
+function fallbackSpeak(text) {
+  if(!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'zh-CN';
+  utter.rate = 1.1;
+  utter.volume = 0.8;
+  speechSynthesis.speak(utter);
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function init() {
+  renderDashboard();
+  preloadAudio(); // Preload all voice clips
+
+  // Register service worker
+  if('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  // Prevent screen sleep during workout
+  let wakeLock = null;
+  async function requestWakeLock() {
+    try {
+      if('wakeLock' in navigator) {
+        wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch(e) {}
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible' && wakeLock !== null) {
+      requestWakeLock();
+    }
+  });
+
+  // Request wake lock when timer starts
+  const origStart = startWorkout;
+  window.startWorkout = function() {
+    requestWakeLock();
+    origStart();
+  };
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
