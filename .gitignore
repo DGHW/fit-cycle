@@ -5,3 +5,5 @@ node_modules/
 *.standalone.html
 build_standalone.py
 A_*.png
+dist/
+index-standalone.html
