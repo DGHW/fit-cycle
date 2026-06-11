@@ -107,6 +107,13 @@ h3{font-size:16px;font-weight:600;margin-bottom:8px}
 .editor-set .remove-set:hover{transform:scale(1.2)}
 .btn-add-set{background:none;border:1.5px dashed var(--border);color:var(--muted);padding:12px;border-radius:var(--radius-sm);width:100%;cursor:pointer;font-size:13px;font-weight:600;transition:all .15s}
 .btn-add-set:hover{border-color:var(--accent);color:var(--accent)}
+.editor-rhythm-row{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card2);border-radius:var(--radius-sm);border:1px solid var(--border);margin-bottom:10px}
+.editor-rhythm-row label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px;flex:1;font-weight:500}
+.editor-rhythm-row input{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--text);font-size:15px;width:100%;text-align:center;font-weight:600}
+.editor-rhythm-row input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px rgba(255,107,53,.1)}
+.editor-rhythm-row .rhythm-toggle{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s}
+.editor-rhythm-row .rhythm-toggle.off{background:var(--card2);color:var(--muted);border:1px solid var(--border)}
+.editor-rhythm-row .rhythm-label{font-size:13px;color:var(--text);font-weight:600;white-space:nowrap}
 
 /* History */
 .history-item{display:flex;align-items:center;justify-content:space-between;padding:16px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:10px;cursor:pointer;transition:all .15s}
@@ -505,10 +512,21 @@ function renderEditor() {
   container.innerHTML = exercises.map((ex, ei) => `
     <div class="editor-exercise">
       <div class="editor-exercise-header" onclick="toggleEditorBody(this)">
-        <span class="name">${ex.name}${ex.rhythm ? ' (上'+ex.rhythm[0]+'下'+ex.rhythm[1]+')' : ' (1分钟计时)'}</span>
+        <span class="name">${ex.name}${ex.rhythm ? ' (上'+ex.rhythm[0]+'下'+ex.rhythm[1]+')' : ' (计时模式)'}</span>
         <span style="color:var(--muted);font-size:13px">${ex.sets.length}组 ▼</span>
       </div>
       <div class="editor-exercise-body">
+        <div class="editor-rhythm-row">
+          <button class="rhythm-toggle ${ex.rhythm ? '' : 'off'}" onclick="toggleRhythm(${ei})">${ex.rhythm ? '节奏' : '计时'}</button>
+          ${ex.rhythm ? `
+            <span class="rhythm-label">上</span>
+            <label><input type="number" value="${ex.rhythm[0]}" min="1" max="30" onchange="updateRhythm(${ei},0,this.value)"></label>
+            <span class="rhythm-label">下</span>
+            <label><input type="number" value="${ex.rhythm[1]}" min="1" max="30" onchange="updateRhythm(${ei},1,this.value)"></label>
+          ` : `
+            <span class="rhythm-label" style="color:var(--muted)">1分钟倒计时</span>
+          `}
+        </div>
         <div style="display:flex;gap:8px;margin-bottom:8px;font-size:11px;color:var(--muted);padding:0 32px 0 32px">
           <span style="width:24px;text-align:center">#</span>
           <span style="flex:1;text-align:center">次数</span>
@@ -560,6 +578,26 @@ function removeSet(ei, si) {
   exercises[ei].sets.splice(si, 1);
   saveUserExercises(editorDayKey, exercises);
   renderEditor();
+}
+
+function toggleRhythm(ei) {
+  const exercises = getUserExercises(editorDayKey);
+  const ex = exercises[ei];
+  if(ex.rhythm) {
+    ex.rhythm = null; // switch to timer mode
+  } else {
+    ex.rhythm = [3, 3]; // switch to rhythm mode with default 上3下3
+  }
+  saveUserExercises(editorDayKey, exercises);
+  renderEditor();
+}
+
+function updateRhythm(ei, idx, value) {
+  const exercises = getUserExercises(editorDayKey);
+  if(exercises[ei].rhythm) {
+    exercises[ei].rhythm[idx] = parseInt(value) || 1;
+  }
+  saveUserExercises(editorDayKey, exercises);
 }
 
 /* ============================================================
@@ -1359,13 +1397,26 @@ function beep(freq = 520, dur = 80) {
   } catch(e) {}
 }
 
-// Audio cache - preload all MP3 files
+// Audio system - Web Audio API for background music compatibility
 const audioCache = {};
+let audioCtx = null;
+let audioBuffers = {};
 let audioPreloaded = false;
+
+function getAudioContext() {
+  if(!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+  }
+  if(audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
 
 function preloadAudio() {
   if(audioPreloaded) return;
   audioPreloaded = true;
+  const ctx = getAudioContext();
   const files = [
     'start_workout','start','done','redo','workout_done',
     'up','down',
@@ -1376,9 +1427,16 @@ function preloadAudio() {
     'num_11','num_12','num_13','num_14','num_15','num_16','num_17','num_18','num_19','num_20'
   ];
   files.forEach(name => {
+    // Also create Audio element fallback
     const a = new Audio('audio/' + name + '.mp3');
     a.preload = 'auto';
     audioCache[name] = a;
+    // Fetch and decode for Web Audio API
+    fetch('audio/' + name + '.mp3')
+      .then(r => r.arrayBuffer())
+      .then(buf => ctx.decodeAudioData(buf))
+      .then(audioBuf => { audioBuffers[name] = audioBuf; })
+      .catch(() => {}); // silently fail, will use Audio element fallback
   });
 }
 
@@ -1394,15 +1452,29 @@ const exerciseAudioMap = {
   '腹部训练': 'ex_abs',
 };
 
-// Play a cached audio file by key
+// Play a cached audio file by key - prefer Web Audio API (doesn't interrupt background music)
 function playAudio(key) {
+  const buf = audioBuffers[key];
+  if(buf) {
+    try {
+      const ctx = getAudioContext();
+      const source = ctx.createBufferSource();
+      source.buffer = buf;
+      source.connect(ctx.destination);
+      source.start(0);
+      return;
+    } catch(e) {
+      // Fall through to Audio element
+    }
+  }
+  // Fallback: Audio element
   const a = audioCache[key];
   if(a) {
     a.currentTime = 0;
     a.play().catch(() => {});
     return;
   }
-  // Fallback: try speechSynthesis for unmapped text
+  // Final fallback: speechSynthesis
   fallbackSpeak(key);
 }
 
@@ -1494,6 +1566,13 @@ function fallbackSpeak(text) {
    ============================================================ */
 function init() {
   renderDashboard();
+
+  // Unlock AudioContext on first user interaction (required by iOS/Android)
+  document.addEventListener('click', function unlockAudio() {
+    getAudioContext();
+    document.removeEventListener('click', unlockAudio);
+  }, { once: true });
+
   preloadAudio(); // Preload all voice clips
 
   // Register service worker
